@@ -116,6 +116,10 @@ public abstract class BaseTest extends Thread
                 errors.addAll(set);
                 String separator = "\n----------------------\n";
                 StringBuffer aggregatedErrors = new StringBuffer("");
+                TimeInterval runEvery = getRunEvery();
+                TimeInterval reportEvery = getReportEvery();
+                String reportIntervalLine = reportEvery.getTimeUnit().toNanos(reportEvery.getCount()) > runEvery.getTimeUnit().toNanos(runEvery.getCount())
+                        ? "\nReports Every: " + reportEvery : "";
                 for (String error : errors)
                 {
                     System.out.println(error);
@@ -125,7 +129,7 @@ public abstract class BaseTest extends Thread
                         aggregatedErrors.append(separator);
                         if (!sendAggregated)
                         {
-                            reporter.report(getTestReportPrefix() + getTestName(), error + "\nRuns Every: " + this.getRunEvery().toString());
+                            reporter.report(getTestReportPrefix() + getTestName(), error + "\nRuns Every: " + runEvery + reportIntervalLine);
                         }
                     }
                 }
@@ -133,7 +137,7 @@ public abstract class BaseTest extends Thread
                 {
                     for (BaseReporter reporter : reporters)
                     {
-                        reporter.report(getTestReportPrefix() + getTestName() + " - " + errors.size() + " errors", aggregatedErrors.toString());
+                        reporter.report(getTestReportPrefix() + getTestName() + " - " + errors.size() + " errors", aggregatedErrors.toString() + reportIntervalLine);
                     }
                 }
             }
