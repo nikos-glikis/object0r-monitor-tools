@@ -1,6 +1,6 @@
 package com.object0r.monitor.tools.base;
 
-import com.object0r.monitor.tools.helpers.MonitorSshKey;
+import com.object0r.monitor.tools.helpers.Secrets;
 
 import com.object0r.toortools.os.OsCommandOutput;
 import com.object0r.toortools.os.OsHelper;
@@ -34,7 +34,7 @@ public class BaseHardDiskSmart
     {
         try
         {
-            OsCommandOutput osCommandOutput = OsHelper.runRemoteCommandRetries(ip, port, "lsblk | awk '{print $1}'", user, "/", MonitorSshKey.path(), 3, 2000);
+            OsCommandOutput osCommandOutput = OsHelper.runRemoteCommandRetries(ip, port, "lsblk | awk '{print $1}'", user, "/", Secrets.file("monitor_id_rsa"), 3, 2000);
             if (osCommandOutput.getExitCode() != 0)
             {
                 throw failure("Error while checking hard disk failure (" + ip + ") " + osCommandOutput.getErrorOutput());
@@ -45,7 +45,7 @@ public class BaseHardDiskSmart
                 for (String drive : drives)
                 {
                     String smartctlCommand = "smartctl /dev/" + drive + " -a";
-                    osCommandOutput = OsHelper.runRemoteCommandRetries(ip, port, smartctlCommand, "root", "/", MonitorSshKey.path(), 3, 2000);
+                    osCommandOutput = OsHelper.runRemoteCommandRetries(ip, port, smartctlCommand, "root", "/", Secrets.file("monitor_id_rsa"), 3, 2000);
                     String output = osCommandOutput.getStandardOutput();
                     String errorOutput = osCommandOutput.getErrorOutput();
                     if (osCommandOutput.getExitCode() != 0)
@@ -93,7 +93,7 @@ public class BaseHardDiskSmart
     private static void checkJsonDiskFailures(String ip, int port, String drive, Map<String, Integer> knownErrorsMap) throws Exception
     {
         int expectedErrorsCount = knownErrorsMap.get(drive);
-        OsCommandOutput osCommandOutput = OsHelper.runRemoteCommandRetries(ip, port, "smartctl /dev/" + drive + " -j  -a", "root", "/", MonitorSshKey.path(), 3, 2000);
+        OsCommandOutput osCommandOutput = OsHelper.runRemoteCommandRetries(ip, port, "smartctl /dev/" + drive + " -j  -a", "root", "/", Secrets.file("monitor_id_rsa"), 3, 2000);
         String output = osCommandOutput.getErrorOutput();
 
         //smart_status
@@ -172,7 +172,7 @@ public class BaseHardDiskSmart
     {
         try
         {
-            OsCommandOutput osCommandOutput = OsHelper.runRemoteCommandRetries(ip, port, "mdadm -D " + device, "root", "/", MonitorSshKey.path(), 3, 2000);
+            OsCommandOutput osCommandOutput = OsHelper.runRemoteCommandRetries(ip, port, "mdadm -D " + device, "root", "/", Secrets.file("monitor_id_rsa"), 3, 2000);
             if (osCommandOutput.getExitCode() != 0)
             {
                 throw new Exception("Error while checking raid tests: " + ip + ":" + device + " " + deviceCount);
