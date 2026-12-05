@@ -1,6 +1,6 @@
 package com.object0r.monitor.tools.base;
 
-import com.object0r.monitor.tools.helpers.Secrets;
+import com.object0r.toortools.helpers.Secrets;
 
 import com.object0r.monitor.tools.datatypes.TimeInterval;
 import com.object0r.toortools.os.OsCommandOutput;

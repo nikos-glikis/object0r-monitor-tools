@@ -1,6 +1,6 @@
 package com.object0r.monitor.tools.datatypes;
 
-import com.object0r.monitor.tools.helpers.Secrets;
+import com.object0r.toortools.helpers.Secrets;
 
 public class SshConnectionData
 {
