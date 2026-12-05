@@ -1,5 +1,7 @@
 package com.object0r.monitor.tools.base;
 
+import com.object0r.monitor.tools.helpers.MonitorSshKey;
+
 import com.object0r.monitor.tools.datatypes.TimeInterval;
 import com.object0r.toortools.os.OsCommandOutput;
 import com.object0r.toortools.os.OsHelper;
@@ -60,7 +62,7 @@ public abstract class AbstractSelfCheckTest extends BaseTest
 
     protected String getSelfCheckSshKey()
     {
-        return "id_rsa";
+        return MonitorSshKey.path();
     }
 
     protected String getBuildFailedFileName()

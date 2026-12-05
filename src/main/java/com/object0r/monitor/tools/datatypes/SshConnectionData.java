@@ -1,5 +1,7 @@
 package com.object0r.monitor.tools.datatypes;
 
+import com.object0r.monitor.tools.helpers.MonitorSshKey;
+
 public class SshConnectionData
 {
     public SshConnectionData(String host, int port, String user, String directory, String privateKey)
@@ -14,7 +16,7 @@ public class SshConnectionData
     private int port = 22;
     private String user = "root";
     private String directory = "/";
-    private String privateKey = "id_rsa";
+    private String privateKey = MonitorSshKey.path();
 
     public String getHost()
     {
