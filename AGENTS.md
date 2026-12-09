@@ -12,3 +12,4 @@
 - Never run `mvn install` manually for this repo unless the user explicitly asks for it. Compile it with `mvn test -DskipTests`; publishing/syncing/installing the dependency is a separate user-controlled step.
 - Deploy with `mvn -U clean deploy -Dgpg.skip=true` (note for the user.)
 - If a downstream monitor repo needs a new helper from this library and its build fails because the Maven artifact is stale, ask the user to compile/deploy this repo instead of duplicating the helper downstream.
+- Local mail submissions pass the subject as a literal argument and the body on standard input. A failed submission appends to `email-delivery-failed.txt` in the runner working directory. Peer self-checks continue reporting the marker until an operator reviews the missed alerts and clears it.

@@ -1,6 +1,7 @@
 package com.object0r.monitor.tools.base;
 
 import com.object0r.toortools.helpers.Secrets;
+import com.object0r.monitor.tools.reporters.EmailReporter;
 
 import com.object0r.monitor.tools.datatypes.TimeInterval;
 import com.object0r.toortools.os.OsCommandOutput;
@@ -103,6 +104,7 @@ public abstract class AbstractSelfCheckTest extends BaseTest
                 continue;
             }
             checkFailed(target.getDir());
+            checkMailFailure(target.getDir());
             selfCheckDir(target.getDir(), target.getRunFile());
         }
         return errors;
@@ -145,6 +147,27 @@ public abstract class AbstractSelfCheckTest extends BaseTest
         {
             e.printStackTrace();
             errors.add(getTestName() + " - error while checking self check dir: " + e.getMessage());
+        }
+    }
+
+    private void checkMailFailure(String dir)
+    {
+        String file = dir + "/" + EmailReporter.FAILURE_FILE;
+        try
+        {
+            String path = "'" + file.replace("'", "'\\''") + "'";
+            String command = "if test -f " + path + "; then echo 'Email submission failure'; tail -n 1 " + path + "; fi";
+            OsCommandOutput result = OsHelper.runRemoteCommandRetries(getSelfCheckServerIp(), getSelfCheckServerPort(),
+                    command, getSelfCheckServerUser(), "/", getSelfCheckSshKey(), 5, 500);
+            if (result.hasError())
+                errors.add(getTestName() + " - could not inspect " + file + ": " + result.getErrorOutput());
+            else if (!result.getStandardOutput().trim().isEmpty())
+                errors.add(getTestName() + " - inspect " + file + " and clear it after review. " + result.getStandardOutput().trim());
+        }
+        catch (Exception e)
+        {
+            e.printStackTrace();
+            errors.add(getTestName() + " - could not inspect " + file + ": " + e.getMessage());
         }
     }
 
