@@ -1,118 +1,112 @@
 package com.object0r.monitor.tools.reporters;
 
-
 import javax.mail.*;
 import javax.mail.internet.InternetAddress;
 import javax.mail.internet.MimeMessage;
+import java.io.IOException;
 import java.util.Date;
 import java.util.Properties;
 
 public class SmtpEmailReporter extends EmailReporter
 {
-    private String fromName;
-    private String fromEmail;
-    private String username = null;
-    private String password = null;
-    private String smtpHost;
-    private String smtpPort;
-
-    Session session = null;
-
-    //Constructor for SMTP with TLS Authentication
+    private final String fromName;
+    private final String fromEmail;
+    private volatile boolean failed;
+    final Session session;
 
     public SmtpEmailReporter(String fromEmail, String fromName, String username, String password, String smtpHost, String smtpPort)
     {
-        this.fromEmail = fromEmail;
-        this.fromName = fromName;
-        this.username = username;
-        this.password = password;
-        this.smtpHost = smtpHost;
-        this.smtpPort = smtpPort;
-
+        this(fromEmail, fromName, username, password, smtpHost, smtpPort, null);
     }
-
-    //Constructor for SMTP without authentication
 
     public SmtpEmailReporter(String fromEmail, String fromName, String smtpHost, String smtpPort)
     {
-        this.fromEmail = fromEmail;
-        this.fromName = fromName;
-        this.smtpHost = smtpHost;
-        this.smtpPort = smtpPort;
-
+        this(fromEmail, fromName, null, null, smtpHost, smtpPort);
     }
 
-    private Session authenticate()
+    /** Supplying protocols requires STARTTLS and verifies the server identity. */
+    protected SmtpEmailReporter(String fromEmail, String fromName, String username, String password,
+                                String smtpHost, String smtpPort, String requiredTlsProtocols)
     {
-        final String username = this.username;
-        final String password = this.password;
-        final String smtpHost = this.smtpHost;
-        final String smtpPort = this.smtpPort;
-
-        Session session;
-        Authenticator auth = null;
+        this.fromEmail = fromEmail;
+        this.fromName = fromName;
         Properties props = new Properties();
-        if (username == null || password == null) {
-
-            props.put("mail.smtp.host", smtpHost);
-            props.put("mail.smtp.port", smtpPort); //TLS Port
-        } else {
-            props.put("mail.smtp.host", smtpHost); //SMTP Host
-            props.put("mail.smtp.port", smtpPort); //TLS Port
-            props.put("mail.smtp.auth", "true"); //enable authentication
-
-            props.put("mail.smtp.starttls.enable", "true"); //enable STARTTLS
-            //create Authenticator object to pass in Session.getInstance argument
+        props.setProperty("mail.smtp.host", smtpHost);
+        props.setProperty("mail.smtp.port", smtpPort);
+        props.setProperty("mail.smtp.connectiontimeout", "10000");
+        props.setProperty("mail.smtp.timeout", "20000");
+        Authenticator auth = null;
+        if (username != null && password != null)
+        {
+            props.setProperty("mail.smtp.auth", "true");
+            props.setProperty("mail.smtp.starttls.enable", "true");
             auth = new Authenticator()
             {
-                //override the getPasswordAuthentication method
+                @Override
                 protected PasswordAuthentication getPasswordAuthentication()
                 {
                     return new PasswordAuthentication(username, password);
                 }
             };
         }
-
+        if (requiredTlsProtocols != null)
+        {
+            props.setProperty("mail.smtp.starttls.enable", "true");
+            props.setProperty("mail.smtp.starttls.required", "true");
+            props.setProperty("mail.smtp.ssl.checkserveridentity", "true");
+            props.setProperty("mail.smtp.ssl.protocols", requiredTlsProtocols);
+        }
         session = Session.getInstance(props, auth);
-
-        return session;
     }
 
-    private void sendEmail(Session session, String fromEmail, String toEmail, String subject, String body)
+    protected String formatSubject(String subject, String body)
     {
-        try {
-            MimeMessage msg = new MimeMessage(session);
-            //set message headers
-            msg.addHeader("Content-type", "text/HTML; charset=UTF-8");
-            msg.addHeader("format", "flowed");
-            msg.addHeader("Content-Transfer-Encoding", "8bit");
+        return subject;
+    }
 
-            msg.setFrom(new InternetAddress(fromEmail, fromName));
-            //msg.setReplyTo(InternetAddress.parse(toEmail, false));
-            msg.setSubject(subject, "UTF-8");
-            msg.setText(body, "UTF-8");
-            msg.setSentDate(new Date());
+    protected void onDeliveryFailure(Exception failure) throws IOException
+    {
+        // Subclasses can notify a watchdog independently of SMTP.
+    }
 
-            msg.setRecipients(Message.RecipientType.TO, InternetAddress.parse(toEmail, false));
-            Transport.send(msg);
-
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+    public boolean deliveryFailed()
+    {
+        return failed;
     }
 
     @Override
     public boolean report(String subject, String body)
     {
-        if (this.session == null) {
-            session = authenticate();
+        boolean delivered = true;
+        for (String recipient : recipients)
+        {
+            try
+            {
+                MimeMessage message = new MimeMessage(session);
+                message.addHeader("format", "flowed");
+                message.addHeader("Content-Transfer-Encoding", "8bit");
+                message.setFrom(new InternetAddress(fromEmail, fromName));
+                message.setSubject(formatSubject(subject, body), "UTF-8");
+                message.setText(body, "UTF-8");
+                message.setSentDate(new Date());
+                message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(recipient, false));
+                Transport.send(message);
+            }
+            catch (Exception failure)
+            {
+                failed = true;
+                delivered = false;
+                failure.printStackTrace();
+                try
+                {
+                    onDeliveryFailure(failure);
+                }
+                catch (IOException signalFailure)
+                {
+                    signalFailure.printStackTrace();
+                }
+            }
         }
-        for (String recipient : recipients) {
-            //recipients
-            sendEmail(session, fromEmail, recipient, subject, body);
-        }
-
-
-        return true;
+        return delivered;
     }
 }
