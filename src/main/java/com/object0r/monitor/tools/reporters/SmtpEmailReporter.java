@@ -12,6 +12,15 @@ public class SmtpEmailReporter extends EmailReporter
     private final String fromName;
     private final String fromEmail;
     private volatile boolean failed;
+    private String bodySubjectPrefix;
+    private DeliveryFailureHandler failureHandler;
+
+    @FunctionalInterface
+    public interface DeliveryFailureHandler
+    {
+        void onFailure(Exception failure) throws IOException;
+    }
+
     final Session session;
 
     public SmtpEmailReporter(String fromEmail, String fromName, String username, String password, String smtpHost, String smtpPort)
@@ -25,7 +34,7 @@ public class SmtpEmailReporter extends EmailReporter
     }
 
     /** Supplying protocols requires STARTTLS and verifies the server identity. */
-    protected SmtpEmailReporter(String fromEmail, String fromName, String username, String password,
+    public SmtpEmailReporter(String fromEmail, String fromName, String username, String password,
                                 String smtpHost, String smtpPort, String requiredTlsProtocols)
     {
         this.fromEmail = fromEmail;
@@ -59,14 +68,25 @@ public class SmtpEmailReporter extends EmailReporter
         session = Session.getInstance(props, auth);
     }
 
+    public void setBodySubjectPrefix(String prefix)
+    {
+        bodySubjectPrefix = prefix;
+    }
+
+    public void setDeliveryFailureHandler(DeliveryFailureHandler handler)
+    {
+        failureHandler = handler;
+    }
+
     protected String formatSubject(String subject, String body)
     {
-        return subject;
+        return bodySubjectPrefix == null ? subject : bodySubjectPrefix + body.replace("\r\n", " ").replace('\r', ' ').replace('\n', ' ');
     }
 
     protected void onDeliveryFailure(Exception failure) throws IOException
     {
-        // Subclasses can notify a watchdog independently of SMTP.
+        if (failureHandler != null)
+            failureHandler.onFailure(failure);
     }
 
     public boolean deliveryFailed()

@@ -58,20 +58,18 @@ public class SmtpEmailReporterTest
     public void strictTlsAndFailureHookWorkWithoutSkippingLaterRecipients() throws Exception
     {
         List<String> failures = new ArrayList<>();
-        SmtpEmailReporter reporter = new SmtpEmailReporter("from@example.org", "Monitor", "login", "password", "localhost", "587", "TLSv1.2")
-        {
-            @Override protected String formatSubject(String subject, String body) { return body; }
-            @Override protected void onDeliveryFailure(Exception e) { failures.add(e.getMessage()); }
-        };
+        SmtpEmailReporter reporter = new SmtpEmailReporter("from@example.org", "Monitor", "login", "password", "localhost", "587", "TLSv1.2");
+        reporter.setBodySubjectPrefix("lwdm - ");
+        reporter.setDeliveryFailureHandler(e -> failures.add(e.getMessage()));
         capture(reporter);
         assertEquals("true", reporter.session.getProperty("mail.smtp.starttls.required"));
         assertEquals("true", reporter.session.getProperty("mail.smtp.ssl.checkserveridentity"));
         assertEquals("TLSv1.2", reporter.session.getProperty("mail.smtp.ssl.protocols"));
         reporter.addRecipient("failed@example.org");
         reporter.addRecipient("good@example.org");
-        assertFalse(reporter.report("test", "body"));
+        assertFalse(reporter.report("test", "body\r\nline"));
         assertTrue(reporter.deliveryFailed());
         assertEquals(Arrays.asList("Synthetic submission failure"), failures);
-        assertEquals(Arrays.asList("good@example.org: body"), Capture.submissions);
+        assertEquals(Arrays.asList("good@example.org: lwdm - body line"), Capture.submissions);
     }
 }
