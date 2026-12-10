@@ -107,7 +107,7 @@ public class EmailReporter extends BaseReporter
         }
     }
 
-    private static String formatSubject(String subject, int maxLength)
+    static String formatSubject(String subject, int maxLength)
     {
         if (subject == null)
         {

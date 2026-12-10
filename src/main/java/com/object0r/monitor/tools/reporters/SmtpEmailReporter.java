@@ -13,6 +13,7 @@ public class SmtpEmailReporter extends EmailReporter
     private final String fromEmail;
     private volatile boolean failed;
     private String bodySubjectPrefix;
+    private int bodySubjectLimit = Integer.MAX_VALUE;
     private DeliveryFailureHandler failureHandler;
 
     @FunctionalInterface
@@ -70,7 +71,13 @@ public class SmtpEmailReporter extends EmailReporter
 
     public void setBodySubjectPrefix(String prefix)
     {
+        setBodySubjectPrefix(prefix, Integer.MAX_VALUE);
+    }
+
+    public void setBodySubjectPrefix(String prefix, int maxLength)
+    {
         bodySubjectPrefix = prefix;
+        bodySubjectLimit = maxLength;
     }
 
     public void setDeliveryFailureHandler(DeliveryFailureHandler handler)
@@ -80,7 +87,7 @@ public class SmtpEmailReporter extends EmailReporter
 
     protected String formatSubject(String subject, String body)
     {
-        return bodySubjectPrefix == null ? subject : bodySubjectPrefix + body.replace("\r\n", " ").replace('\r', ' ').replace('\n', ' ');
+        return bodySubjectPrefix == null ? subject : formatSubject(bodySubjectPrefix + body, bodySubjectLimit);
     }
 
     protected void onDeliveryFailure(Exception failure) throws IOException
