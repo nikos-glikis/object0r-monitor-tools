@@ -6,6 +6,10 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.io.IOException;
 
 final class InboxReporter
 {
@@ -22,7 +26,25 @@ final class InboxReporter
 
     static InboxReporter fromEnvironment(String source, String channel, String endpoint)
     {
-        String token = System.getenv("ALERT_TOKEN_" + source.toUpperCase(Locale.ROOT));
+        String tag = source.toUpperCase(Locale.ROOT);
+        String token = System.getenv("ALERT_TOKEN_" + tag);
+        if (token == null || token.trim().isEmpty())
+        {
+            Path file = Paths.get("/etc/alert-inbox", tag + ".token");
+            if (!Files.exists(file))
+                file = Paths.get(System.getProperty("user.home"), ".config", "alert-inbox", tag + ".token");
+            if (Files.exists(file))
+            {
+                try
+                {
+                    token = new String(Files.readAllBytes(file), StandardCharsets.UTF_8).trim();
+                }
+                catch (IOException e)
+                {
+                    System.err.println("Cannot read inbox token file " + file);
+                }
+            }
+        }
         return token == null || token.trim().isEmpty() ? null : new InboxReporter(endpoint, channel, token);
     }
 
