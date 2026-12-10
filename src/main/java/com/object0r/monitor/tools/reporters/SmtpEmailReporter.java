@@ -97,6 +97,7 @@ public class SmtpEmailReporter extends EmailReporter
     @Override
     public boolean report(String subject, String body)
     {
+        reportToInbox(formatSubject(subject, body), body);
         boolean delivered = true;
         for (String recipient : recipients)
         {
