@@ -98,6 +98,11 @@ public class SmtpEmailReporter extends EmailReporter
     public boolean report(String subject, String body)
     {
         reportToInbox(formatSubject(subject, body), body);
+        return sendEmail(subject, body);
+    }
+
+    protected final boolean sendEmail(String subject, String body)
+    {
         boolean delivered = true;
         for (String recipient : recipients)
         {

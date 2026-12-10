@@ -17,7 +17,7 @@ final class InboxReporter
     private final String channel;
     private final String token;
 
-    private InboxReporter(String endpoint, String channel, String token)
+    InboxReporter(String endpoint, String channel, String token)
     {
         this.endpoint = endpoint;
         this.channel = channel;
@@ -48,8 +48,13 @@ final class InboxReporter
         return token == null || token.trim().isEmpty() ? null : new InboxReporter(endpoint, channel, token);
     }
 
-    void report(String subject, String body)
+    boolean report(String subject, String body)
     {
+        if (token == null || token.trim().isEmpty())
+        {
+            System.err.println("Alert inbox token is missing");
+            return false;
+        }
         HttpURLConnection connection = null;
         try
         {
@@ -72,17 +77,19 @@ final class InboxReporter
                 out.write(json);
             }
             int status = connection.getResponseCode();
-            if (status != 201)
-                System.err.println("Alert inbox submission failed with HTTP " + status);
+            if (status == HttpURLConnection.HTTP_CREATED)
+                return true;
+            System.err.println("Alert inbox submission failed with HTTP " + status);
         }
         catch (Exception failure)
         {
-            System.err.println("Alert inbox submission failed: " + failure.getMessage());
+            System.err.println("Alert inbox submission failed: " + failure.getClass().getSimpleName());
         }
         finally
         {
             if (connection != null)
                 connection.disconnect();
         }
+        return false;
     }
 }
