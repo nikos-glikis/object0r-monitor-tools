@@ -208,7 +208,7 @@ public abstract class BaseTest extends Thread
             return true;
         }
 
-        String historicValueName = getClass() + prefix;
+        String historicValueName = getScheduleKey() + prefix;
 
         HistoricValue historicValue = HistoricValuesManager.getSaved(historicValueName);
         if (historicValue == null)
@@ -235,6 +235,11 @@ public abstract class BaseTest extends Thread
                 return false;
             }
         }
+    }
+
+    protected String getScheduleKey()
+    {
+        return getClass().toString();
     }
 
     private void markRan(String historicValueName)

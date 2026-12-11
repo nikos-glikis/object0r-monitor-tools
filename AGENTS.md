@@ -1,6 +1,8 @@
 # AGENTS
 
 ## Notes
+
+- Every production worker entry point that sends to Alert Inbox must schedule the shared `InboxHeartbeatTest` against its configured production inbox reporter with its own stable worker ID. Register that ID and reporter tag in `grayhat-monitor/alert-inbox/schema.sql` in the same rollout and verify it appears at https://alerts.burningbeard.net/workers. Keep separate IDs for separate runner instances. Development runners should leave this off. The test sends one known error through the regular reporter. The inbox records the check-in silently and sends the overdue alert.
 - This repo is the monitor helper library used by monitor projects such as `grayhat-monitor`.
 - Assume downstream monitor code usually catches `Exception`, not `Throwable`.
 - Helper methods that represent expected monitor failures must throw checked `Exception`, or catch the failure and add a readable monitor error. Do not throw unchecked `RuntimeException`, `IllegalStateException`, or `IllegalArgumentException` for expected monitor/reporting failures because those can be missed or handled inconsistently in executor and wrapper code.
