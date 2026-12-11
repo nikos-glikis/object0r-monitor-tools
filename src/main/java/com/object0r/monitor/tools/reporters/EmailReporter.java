@@ -18,23 +18,43 @@ public class EmailReporter extends BaseReporter
     public static final String FAILURE_FILE = "email-delivery-failed.txt";
 
     private InboxReporter inbox;
+    private boolean emailOnInboxFailure;
 
     public void setInboxReporter(String source, String channel, String endpoint)
     {
         inbox = InboxReporter.fromEnvironment(source, channel, endpoint);
+        emailOnInboxFailure = false;
+    }
+
+    public void setInboxWithEmailFallback(String source, String channel, String endpoint)
+    {
+        setInboxReporter(source, channel, endpoint);
+        emailOnInboxFailure = true;
     }
 
     protected void reportToInbox(String subject, String body)
     {
-        if (inbox != null)
-            inbox.report(subject, body);
+        submitToInbox(subject, body);
+    }
+
+    private boolean submitToInbox(String subject, String body)
+    {
+        return inbox != null && inbox.report(subject, body);
     }
 
     @Override
     public boolean report(String subject, String body)
     {
         String mailSubject = formatSubject("osm - " + body, 500);
-        reportToInbox(mailSubject, body);
+        if (emailOnInboxFailure)
+        {
+            if (submitToInbox(mailSubject, body))
+                return true;
+        }
+        else
+        {
+            reportToInbox(mailSubject, body);
+        }
         if (!OsHelper.isLinux() || recipients.isEmpty())
         {
             recordFailure(subject, "No local mail transport or recipients");
