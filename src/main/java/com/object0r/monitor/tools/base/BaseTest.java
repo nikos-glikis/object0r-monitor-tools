@@ -11,6 +11,7 @@ import com.object0r.toortools.helpers.DateHelper;
 import com.object0r.toortools.os.OsCommandOutput;
 import com.object0r.toortools.os.OsHelper;
 
+import java.io.UncheckedIOException;
 import java.time.LocalDate;
 
 import java.time.temporal.ChronoUnit;
@@ -141,6 +142,15 @@ public abstract class BaseTest extends Thread
                     }
                 }
             }
+            markCompleted();
+        }
+        catch (UncheckedIOException failure)
+        {
+            // Scheduling and report keys are read outside baseRunTests.
+            failure.printStackTrace();
+            errors.add(getTestName() + " - " + failure.getMessage());
+            for (BaseReporter reporter : reporters)
+                reporter.report(getTestReportPrefix() + getTestName(), String.join("\n", errors));
             markCompleted();
         }
         finally
@@ -341,56 +351,61 @@ public abstract class BaseTest extends Thread
      */
     protected boolean checkIfValueHasChanged(String variableName, String valueString, int timeUnitValue, TimeUnit timeUnit, boolean numeric)
     {
-        HistoricValue valueNow = new HistoricValue(valueString);
+        return checkIfValueHasChanged(variableName, valueString, timeUnitValue, timeUnit, numeric, 0, null);
+    }
 
-        HistoricValue value = HistoricValuesManager.getSaved(variableName);
+    protected boolean checkIfValueHasChanged(String key, String value, int limit, TimeUnit unit, boolean numeric, int version)
+    {
+        return checkIfValueHasChanged(key, value, limit, unit, numeric, version, null);
+    }
 
-        if (value == null)
+    /** Only an increased version starts a new window. Zero preserves existing timers. */
+    protected boolean checkIfValueHasChanged(String key, String value, int limit, TimeUnit unit, boolean numeric,
+                                            int version, String reason)
+    {
+        try
         {
-            System.out.println(variableName + " value does not exist. Creating now.");
-            HistoricValuesManager.saveValue(valueNow, variableName);
-            return true;
+            return HistoricValuesManager.check(key, value, limit, unit, numeric, version, reason);
         }
-        else
+        catch (Exception failure)
         {
-            if (HistoricValuesManager.getDateDiff(value, valueNow, timeUnit) > timeUnitValue)
-            {
-                if (numeric)
-                {
-                    if (value.getValueAsDouble() >= valueNow.getValueAsDouble())
-                    {
-                        return false;
-                    }
-                    else
-                    {
-                        HistoricValuesManager.saveValue(valueNow, variableName);
-                        return true;
-                    }
-                }
-                else
-                {
-                    if (value.getValue().equals(valueNow.getValue()))
-                    {
-                        return false;
-                    }
-                    else
-                    {
-                        //todo not sure about line below
-                        HistoricValuesManager.saveValue(valueNow, variableName);
-                        return true;
-                    }
-                }
-            }
-            else
-            {
-                return true;
-            }
+            failure.printStackTrace();
+            errors.add(getTestName() + " - Cannot check historic value for " + key + ": " + failure.getMessage());
+            return false;
         }
     }
 
     protected boolean checkIfNumericValueHasIncreased(String variableName, String subtitlesCountString, int timeUnitValue, TimeUnit timeUnit)
     {
         return checkIfValueHasChanged(variableName, subtitlesCountString, timeUnitValue, timeUnit, true);
+    }
+
+    protected boolean checkIfNumericValueHasIncreased(String key, String value, int limit, TimeUnit unit, int version)
+    {
+        return checkIfNumericValueHasIncreased(key, value, limit, unit, version, null);
+    }
+
+    protected boolean checkIfNumericValueHasIncreased(String key, String value, int limit, TimeUnit unit, int version, String reason)
+    {
+        return checkIfValueHasChanged(key, value, limit, unit, true, version, reason);
+    }
+
+    protected HistoricValue getLastObservedValue(String key) throws Exception
+    {
+        return HistoricValuesManager.getLastObservedValue(key);
+    }
+
+    protected String getCheckpointReport(String key, String current)
+    {
+        try
+        {
+            return HistoricValuesManager.getCheckpointReport(key, current);
+        }
+        catch (Exception failure)
+        {
+            failure.printStackTrace();
+            return "Checkpoint details unavailable for " + key;
+        }
     }
 
     /**

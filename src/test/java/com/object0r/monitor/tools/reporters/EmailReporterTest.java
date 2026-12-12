@@ -18,6 +18,16 @@ public class EmailReporterTest
     @Rule public TemporaryFolder temp = new TemporaryFolder();
 
     @Test
+    public void cleanupReasonCannotChangeSubjectOrMatchAutoReadRules()
+    {
+        String subject = "osm - GrayhatSlurpTest - publicBucketsCount has not increased for 6 hours: 925612";
+        String schedule = "\nRuns Every: 50 MINUTES";
+        String report = "\nSince checkpoint #3 (2026-12-01T10:00:00Z) — Path Edited\n910200 → 925612 (+15412, +1.69%)";
+        assertEquals(EmailReporter.formatSubject(subject + schedule, 500),
+                EmailReporter.formatSubject(subject + report + schedule, 500));
+    }
+
+    @Test
     public void quotedJsonIsOneArgumentAndFailedSubmissionsRemainVisible() throws Exception
     {
         Path dir = temp.getRoot().toPath();

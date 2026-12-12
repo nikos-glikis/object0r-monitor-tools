@@ -113,6 +113,15 @@ public class EmailReporter extends BaseReporter
         {
             return "";
         }
+        // Checkpoint reasons are free text. Keep them out of the subject used
+        // by inbox grouping and auto-read rules, preserving the schedule lines.
+        int details = subject.indexOf("\nSince checkpoint #");
+        if (details >= 0)
+        {
+            int schedule = subject.indexOf("\nRuns Every: ", details);
+            if (schedule >= 0)
+                subject = subject.substring(0, details) + subject.substring(schedule);
+        }
         subject = subject.replace("\r\n", " ").replace('\r', ' ').replace('\n', ' ');
         if (subject.length() <= maxLength)
         {
