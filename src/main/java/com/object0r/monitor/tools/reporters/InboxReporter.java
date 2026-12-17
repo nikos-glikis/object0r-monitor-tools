@@ -6,6 +6,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.UUID;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -55,10 +56,56 @@ final class InboxReporter
             System.err.println("Alert inbox token is missing");
             return false;
         }
-        HttpURLConnection connection = null;
+        JsonObject alert = new JsonObject();
+        alert.addProperty("subject", subject);
+        alert.addProperty("body", body);
+        alert.addProperty("channel", channel);
+        byte[] json = alert.toString().getBytes(StandardCharsets.UTF_8);
+        String key = UUID.randomUUID().toString();
+        for (int attempt = 1; attempt <= 3; attempt++)
+        {
+            try
+            {
+                int status = submit(json, key);
+                if (status == HttpURLConnection.HTTP_CREATED)
+                    return true;
+                System.err.println("Alert inbox attempt " + attempt + " failed with HTTP " + status);
+                if (status != -1 && status != 408 && status != 429 && status != 500
+                        && status != 502 && status != 503 && status != 504)
+                    return false;
+            }
+            catch (IOException failure)
+            {
+                System.err.println("Alert inbox attempt " + attempt + " failed: " + failure.getClass().getSimpleName());
+                if (failure instanceof javax.net.ssl.SSLHandshakeException || failure instanceof java.net.MalformedURLException)
+                    return false;
+            }
+            catch (RuntimeException failure)
+            {
+                System.err.println("Alert inbox submission failed: " + failure.getClass().getSimpleName());
+                return false;
+            }
+            if (attempt == 3)
+                break;
+            try
+            {
+                Thread.sleep(attempt == 1 ? 5000 : 15000);
+            }
+            catch (InterruptedException interrupted)
+            {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        return false;
+    }
+
+    private int submit(byte[] json, String key) throws IOException
+    {
+        HttpURLConnection connection = (HttpURLConnection) new URL(endpoint).openConnection();
         try
         {
-            connection = (HttpURLConnection) new URL(endpoint).openConnection();
+            connection.setRequestProperty("Idempotency-Key", key);
             connection.setInstanceFollowRedirects(false);
             connection.setConnectTimeout(3000);
             connection.setReadTimeout(10000);
@@ -66,30 +113,16 @@ final class InboxReporter
             connection.setRequestProperty("Authorization", "Bearer " + token);
             connection.setRequestProperty("Content-Type", "application/json");
             connection.setDoOutput(true);
-            JsonObject alert = new JsonObject();
-            alert.addProperty("subject", subject);
-            alert.addProperty("body", body);
-            alert.addProperty("channel", channel);
-            byte[] json = alert.toString().getBytes(StandardCharsets.UTF_8);
             connection.setFixedLengthStreamingMode(json.length);
             try (OutputStream out = connection.getOutputStream())
             {
                 out.write(json);
             }
-            int status = connection.getResponseCode();
-            if (status == HttpURLConnection.HTTP_CREATED)
-                return true;
-            System.err.println("Alert inbox submission failed with HTTP " + status);
-        }
-        catch (Exception failure)
-        {
-            System.err.println("Alert inbox submission failed: " + failure.getClass().getSimpleName());
+            return connection.getResponseCode();
         }
         finally
         {
-            if (connection != null)
-                connection.disconnect();
+            connection.disconnect();
         }
-        return false;
     }
 }
