@@ -284,12 +284,16 @@ final class HistoricStore implements AutoCloseable
 
             // Preserve BaseTest's whole-unit, strictly-greater-than window and double comparison.
             HistoricValue before = state.baseline;
+            // Text checks count from the last change. lastChangedAt covers baselines saved before this rule.
+            if (!numeric && before != null && state.lastChangedAt != null && state.lastChangedAt > before.getTime().getTime())
+                before = new HistoricValue(state.lastValue, new Date(state.lastChangedAt));
             boolean due = before != null && HistoricValuesManager.getDateDiff(before, sample, unit) > limit;
             boolean failed = due && (numeric ? before.getValueAsDouble() >= sample.getValueAsDouble()
                     : Objects.equals(before.getValue(), sample.getValue()));
-            // Legacy text checks saved the new baseline on a due change.
-            //todo not sure about line below
-            boolean advance = before == null || (due && !failed);
+            // Text checks save every change, so a value that returns to an older one is not "unchanged".
+            // Numeric checks keep their window: the baseline advances only on a due increase.
+            boolean advance = before == null || (due && !failed)
+                    || (!numeric && !Objects.equals(before.getValue(), sample.getValue()));
             if (advance) state.baseline = sample;
             state.observe(sample, numeric);
             save(key, state, advance);

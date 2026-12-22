@@ -148,12 +148,42 @@ public class HistoricStoreTest
         assertEquals(large,store.read("κλειδί").baseline.getValue());
         assertTrue(store.check("text",sample("a",0),1,HOURS,false,0,null));
         assertTrue(store.check("text",sample("b",1),1,HOURS,false,0,null));
-        assertFalse(store.check("text",sample("a",2),1,HOURS,false,0,null));
+        // It changed at 1h and again at 2h: returning to an older value is a change.
+        assertTrue(store.check("text",sample("a",2),1,HOURS,false,0,null));
         assertTrue(store.check("text",sample("b",3),1,HOURS,false,1,"review"));
         assertEquals("b",store.read("text").baseline.getValue());
         assertNull(store.read("text").lastIncreasedAt);
         assertTrue(store.checkpoints("text",null,true).get(0).report("c").contains("b → c"));
         assertEquals("ok",scalar("PRAGMA integrity_check"));
+    }
+
+    @Test public void textCountsFromTheLastChange() throws Exception
+    {
+        assertTrue(store.check("text",sample("0",0),6,HOURS,false,0,null));
+        assertTrue(store.check("text",sample("5",1),6,HOURS,false,0,null));
+        assertTrue(store.check("text",sample("0",2),6,HOURS,false,0,null));
+        assertTrue(store.check("text",sample("0",7),6,HOURS,false,0,null));
+        assertEquals(HOURS.toMillis(2),store.read("text").baseline.getTime().getTime());
+        assertFalse(store.check("text",sample("0",9),6,HOURS,false,0,null));
+        assertTrue(store.check("text",sample("3",10),6,HOURS,false,0,null));
+    }
+
+    @Test public void textUsesRecordedChangeForAnOlderBaseline() throws Exception
+    {
+        assertTrue(store.check("text",sample("0",0),6,HOURS,false,0,null));
+        // A baseline saved by the old rule: later changes were recorded but not saved as the baseline.
+        execute("UPDATE current_values SET last_value='0',last_changed_at=" + HOURS.toMillis(5) + " WHERE key='text'");
+        assertTrue(store.check("text",sample("0",9),6,HOURS,false,0,null));
+        assertFalse(store.check("text",sample("0",12),6,HOURS,false,0,null));
+    }
+
+    @Test public void numericKeepsItsWindow() throws Exception
+    {
+        assertTrue(check("100",0,0));
+        assertTrue(check("110",1,0));
+        assertEquals("100",store.read("example").baseline.getValue());
+        assertTrue(check("110",7,0));
+        assertEquals("110",store.read("example").baseline.getValue());
     }
 
     @Test public void legacyReadAndRollbackWriteKeepCheckpointAndDoNotResetTimer() throws Exception
